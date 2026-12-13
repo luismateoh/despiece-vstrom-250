@@ -16,7 +16,7 @@ interface ZoomPaneProps {
 /**
  * Scrollable pane whose content is `zoom` times the pane width.
  * Mobile: native momentum scroll + two-finger pinch + double-tap.
- * Desktop: Ctrl/⌘ + wheel (trackpad pinch), double-click, and drag-to-pan when zoomed.
+ * Desktop: Ctrl/⌘ + wheel (trackpad pinch), double-click, drag-to-pan when zoomed, and +/−/0 keys when focused.
  */
 export function ZoomPane({ zoom, onZoom, className = '', label, children }: ZoomPaneProps) {
   const pane = useRef<HTMLDivElement>(null)
@@ -47,7 +47,19 @@ export function ZoomPane({ zoom, onZoom, className = '', label, children }: Zoom
     const el = pane.current
     if (!el) return
     let pinch: { dist: number; zoom: number } | null = null
-    let lastTap = 0
+    let lastTap: { t: number; x: number; y: number } | null = null
+    let frame = 0
+    let pending: { z: number; x: number; y: number } | null = null
+    // Coalesce pinch updates to one zoom commit per animation frame.
+    const zoomSoon = (z: number, x: number, y: number) => {
+      pending = { z, x, y }
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0
+          if (pending) zoomAt(pending.z, pending.x, pending.y)
+          pending = null
+        })
+    }
     let drag: { x: number; y: number; sl: number; st: number } | null = null
 
     const local = (clientX: number, clientY: number) => {
@@ -61,13 +73,14 @@ export function ZoomPane({ zoom, onZoom, className = '', label, children }: Zoom
         pinch = { dist: spread(e.touches), zoom: zoomRef.current }
       } else if (e.touches.length === 1) {
         const now = Date.now()
-        if (now - lastTap < 300) {
+        const { clientX: x, clientY: y } = e.touches[0]
+        if (lastTap && now - lastTap.t < 300 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30) {
           e.preventDefault()
-          const p = local(e.touches[0].clientX, e.touches[0].clientY)
+          const p = local(x, y)
           zoomAt(zoomRef.current > 1.4 ? 1 : 2.5, p.x, p.y)
-          lastTap = 0
+          lastTap = null
         } else {
-          lastTap = now
+          lastTap = { t: now, x, y }
         }
       }
     }
@@ -75,10 +88,22 @@ export function ZoomPane({ zoom, onZoom, className = '', label, children }: Zoom
       if (!pinch || e.touches.length !== 2) return
       e.preventDefault()
       const mid = local((e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2)
-      zoomAt(pinch.zoom * (spread(e.touches) / pinch.dist), mid.x, mid.y)
+      zoomSoon(pinch.zoom * (spread(e.touches) / pinch.dist), mid.x, mid.y)
     }
     const onTouchEnd = (e: TouchEvent) => {
       if (e.touches.length < 2) pinch = null
+    }
+    const onTouchCancel = () => {
+      pinch = null
+      lastTap = null
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      const c = { x: el.clientWidth / 2, y: el.clientHeight / 2 }
+      if (e.key === '+' || e.key === '=') zoomAt(zoomRef.current + 0.5, c.x, c.y)
+      else if (e.key === '-') zoomAt(zoomRef.current - 0.5, c.x, c.y)
+      else if (e.key === '0') zoomAt(1, c.x, c.y)
+      else return
+      e.preventDefault()
     }
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return
@@ -109,6 +134,9 @@ export function ZoomPane({ zoom, onZoom, className = '', label, children }: Zoom
     el.addEventListener('touchstart', onTouchStart, { passive: false })
     el.addEventListener('touchmove', onTouchMove, { passive: false })
     el.addEventListener('touchend', onTouchEnd)
+    el.addEventListener('touchcancel', onTouchCancel)
+    el.addEventListener('keydown', onKeyDown)
+    window.addEventListener('blur', onMouseUp)
     el.addEventListener('wheel', onWheel, { passive: false })
     el.addEventListener('dblclick', onDblClick)
     el.addEventListener('mousedown', onMouseDown)
@@ -118,6 +146,10 @@ export function ZoomPane({ zoom, onZoom, className = '', label, children }: Zoom
       el.removeEventListener('touchstart', onTouchStart)
       el.removeEventListener('touchmove', onTouchMove)
       el.removeEventListener('touchend', onTouchEnd)
+      el.removeEventListener('touchcancel', onTouchCancel)
+      el.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('blur', onMouseUp)
+      cancelAnimationFrame(frame)
       el.removeEventListener('wheel', onWheel)
       el.removeEventListener('dblclick', onDblClick)
       el.removeEventListener('mousedown', onMouseDown)

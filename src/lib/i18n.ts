@@ -41,6 +41,12 @@ const dict = {
     'parts.colQty': 'Cant.',
     'parts.prevFig': 'Figura anterior',
     'parts.nextFig': 'Figura siguiente',
+    'parts.groups': 'Grupos',
+    'parts.hitsOf': '{shown} de {n} partes · escribe más para afinar',
+    'parts.noHitsTip': 'Prueba con el inicio del número (ej. 09116) o con otra palabra, en español o en inglés.',
+    'parts.copyFail': 'No se pudo copiar. Mantén presionado el número para seleccionarlo.',
+    'parts.copyHint': 'Toca un número de parte para copiarlo · Ref. es el número que aparece en el dibujo',
+    'parts.activeRef': 'Ref. {r} en el dibujo',
   },
   en: {
     'app.title': 'V\u2011Strom 250 SX Parts',
@@ -78,6 +84,12 @@ const dict = {
     'parts.colQty': 'Qty',
     'parts.prevFig': 'Previous figure',
     'parts.nextFig': 'Next figure',
+    'parts.groups': 'Groups',
+    'parts.hitsOf': '{shown} of {n} parts · keep typing to narrow it down',
+    'parts.noHitsTip': 'Try the start of the number (e.g. 09116) or another word, in English or Spanish.',
+    'parts.copyFail': 'Could not copy. Long-press the number to select it.',
+    'parts.copyHint': 'Tap a part number to copy it · Ref. is the number shown in the drawing',
+    'parts.activeRef': 'Ref. {r} in the drawing',
   },
 } as const
 
@@ -94,6 +106,7 @@ function readInitialLocale(): Locale {
 }
 
 let currentLocale: Locale = readInitialLocale()
+document.documentElement.lang = currentLocale
 const listeners = new Set<() => void>()
 
 export function getLocale(): Locale {

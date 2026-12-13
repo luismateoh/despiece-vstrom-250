@@ -9,8 +9,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Despiece 250 SX" />
-    <meta name="theme-color" content="#0D1117" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#F4F5F3" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0D1117" />
     <meta name="description" content="Catálogo interactivo de partes y despieces de la Suzuki V-Strom 250 SX (DS250RLM3). Búsqueda por código o nombre, zoom y uso sin conexión." />
     <title>Despiece V‑Strom 250 SX</title>
     <script>
@@ -20,8 +19,9 @@
         try { pref = localStorage.getItem('despiece-theme'); } catch (_) {}
         if (pref !== 'dark' && pref !== 'light' && pref !== 'system') pref = 'system';
         var light = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
-        root.setAttribute('data-theme', pref === 'system' ? (light ? 'light' : 'dark') : pref);
-        root.setAttribute('data-theme-pref', pref);
+        var theme = pref === 'system' ? (light ? 'light' : 'dark') : pref;
+        root.setAttribute('data-theme', theme);
+        document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#F4F5F3' : '#0D1117';
       })();
     </script>
   </head>

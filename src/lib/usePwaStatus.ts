@@ -1,41 +1,55 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
-export function usePwaStatus() {
-  const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null)
-  const [offline, setOffline] = useState(() => !navigator.onLine)
+// App-wide store: `beforeinstallprompt` fires once, so it must outlive any route's header.
+let installEvent: BeforeInstallPromptEvent | null = null
+let offline = !navigator.onLine
+let snapshot = { canInstall: false, offline }
+const listeners = new Set<() => void>()
 
-  useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault()
-      setInstallEvent(e as BeforeInstallPromptEvent)
-    }
-    const onInstalled = () => setInstallEvent(null)
-    const onOnline = () => setOffline(false)
-    const onOffline = () => setOffline(true)
+function emit() {
+  snapshot = { canInstall: Boolean(installEvent), offline }
+  listeners.forEach((l) => l())
+}
 
-    window.addEventListener('beforeinstallprompt', onPrompt)
-    window.addEventListener('appinstalled', onInstalled)
-    window.addEventListener('online', onOnline)
-    window.addEventListener('offline', onOffline)
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt)
-      window.removeEventListener('appinstalled', onInstalled)
-      window.removeEventListener('online', onOnline)
-      window.removeEventListener('offline', onOffline)
-    }
-  }, [])
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault()
+  installEvent = e as BeforeInstallPromptEvent
+  emit()
+})
+window.addEventListener('appinstalled', () => {
+  installEvent = null
+  emit()
+})
+window.addEventListener('online', () => {
+  offline = false
+  emit()
+})
+window.addEventListener('offline', () => {
+  offline = true
+  emit()
+})
 
-  async function install() {
-    if (!installEvent) return
-    await installEvent.prompt()
-    const { outcome } = await installEvent.userChoice
-    if (outcome === 'accepted') setInstallEvent(null)
+const subscribe = (l: () => void) => {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+
+async function install() {
+  if (!installEvent) return
+  await installEvent.prompt()
+  const { outcome } = await installEvent.userChoice
+  if (outcome === 'accepted') {
+    installEvent = null
+    emit()
   }
+}
 
-  return { canInstall: Boolean(installEvent), install, offline }
+export function usePwaStatus() {
+  const s = useSyncExternalStore(subscribe, () => snapshot)
+  return { ...s, install }
 }

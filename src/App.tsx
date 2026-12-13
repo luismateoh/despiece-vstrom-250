@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { HashRouter, Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Icon } from './components/Icon'
 import { ToastProvider, useToast } from './components/Toast'
 import { ZOOM_MAX, ZOOM_MIN, ZoomPane } from './components/ZoomPane'
 import { highlight } from './lib/highlight'
 import { t, tp, useLocale } from './lib/i18n'
-import { figureUrl, loadParts, searchParts, type PartFigure, type PartsCatalog } from './lib/partsData'
+import { figureUrl, loadParts, searchParts, thumbUrl, type PartFigure, type PartsCatalog } from './lib/partsData'
 import { useTheme } from './lib/theme'
 import { usePwaStatus } from './lib/usePwaStatus'
 
@@ -30,6 +30,53 @@ function useCatalog() {
 
 const figTitle = (f: PartFigure, es: boolean) => (es && f.es) || f.title
 
+/** Last index query (`?q=&g=`), so "Catálogo" returns to the same results. */
+let lastIndexSearch = ''
+
+function legacyCopy(text: string): boolean {
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.setAttribute('readonly', '')
+  ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none'
+  document.body.appendChild(ta)
+  ta.select()
+  let ok = false
+  try {
+    ok = document.execCommand('copy')
+  } catch {
+    ok = false
+  }
+  ta.remove()
+  return ok
+}
+
+function useCopy() {
+  const toast = useToast()
+  return useCallback(
+    async (no: string) => {
+      let ok = false
+      try {
+        await navigator.clipboard.writeText(no)
+        ok = true
+      } catch {
+        ok = legacyCopy(no)
+      }
+      toast.show(ok ? t('parts.copied', { n: no }) : t('parts.copyFail'), ok ? 'ok' : 'error')
+    },
+    [toast],
+  )
+}
+
+/** The part number as a stamped plate: the product's primary action, one tap to copy. */
+function PartPlate({ no, onCopy, children }: { no: string; onCopy: (no: string) => void; children?: ReactNode }) {
+  return (
+    <button type="button" className="plate" onClick={() => onCopy(no)} aria-label={t('parts.copy', { n: no })}>
+      <span className="plate-no">{children ?? no}</span>
+      <Icon name="copy" className="plate-icon" />
+    </button>
+  )
+}
+
 interface HeaderProps {
   title: string
   sub?: string
@@ -45,7 +92,7 @@ function Header({ title, sub, back }: HeaderProps) {
     <header className="header-block">
       <div className="topbar-row">
         {back ? (
-          <Link className="back-link" to={back}>
+          <Link className="back-link" to={back === '/' ? { pathname: '/', search: lastIndexSearch } : back}>
             <Icon name="back" strokeWidth={2.2} />
             <span>{t('app.back')}</span>
           </Link>
@@ -107,8 +154,9 @@ function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
 
   const byFig = useMemo(() => new Map(catalog.figures.map((f) => [f.fig, f])), [catalog])
   const totalItems = useMemo(() => catalog.figures.reduce((sum, f) => sum + f.items.length, 0), [catalog])
-  const hits = useMemo(() => searchParts(catalog, query, 80), [catalog, query])
+  const { hits, total } = useMemo(() => searchParts(catalog, query, 80), [catalog, query])
   const q = query.trim()
+  const copy = useCopy()
 
   useEffect(() => {
     const next = new URLSearchParams(params)
@@ -117,6 +165,7 @@ function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
     if (activeGroup !== 'all') next.set('g', activeGroup)
     else next.delete('g')
     setParams(next, { replace: true })
+    lastIndexSearch = next.toString() ? `?${next}` : ''
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, activeGroup])
 
@@ -148,30 +197,41 @@ function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
         </div>
 
         {q.length >= 2 ? (
-          <section aria-live="polite">
-            <h2 className="label-caps parts-count">
-              {hits.length ? tp('parts.hits', hits.length) : t('parts.noHits', { q })}
+          <section>
+            <h2 className="label-caps parts-count" aria-live="polite">
+              {!hits.length
+                ? t('parts.noHits', { q })
+                : total > hits.length
+                  ? t('parts.hitsOf', { shown: hits.length, n: total })
+                  : tp('parts.hits', total)}
             </h2>
-            <ul className="part-hits">
-              {hits.map(({ figure, item }) => (
-                <li key={`${figure.fig}-${item.ref}-${item.partNo}`}>
-                  <Link className="part-hit" to={`/fig/${figure.fig}?ref=${encodeURIComponent(item.ref)}`}>
-                    <span className="mono ph-no">{highlight(item.partNo, q)}</span>
-                    <span className="ph-name">{highlight((es && item.es) || item.description, q)}</span>
-                    <span className="ph-fig">
-                      FIG. {figure.fig} · {figTitle(figure, es)} · #{item.ref}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            {!hits.length && <p className="no-hits-tip">{t('parts.noHitsTip')}</p>}
+            {hits.length > 0 && (
+              <ul className="part-hits">
+                {hits.map(({ figure, item }, i) => (
+                  <li key={`${figure.fig}-${item.ref}-${item.partNo}-${i}`} className="hit-row">
+                    <PartPlate no={item.partNo} onCopy={copy}>
+                      {highlight(item.partNo, q)}
+                    </PartPlate>
+                    <Link className="part-hit" to={`/fig/${figure.fig}?ref=${encodeURIComponent(item.ref)}`}>
+                      <span className="ph-name">{highlight((es && item.es) || item.description, q)}</span>
+                      <span className="ph-fig">
+                        FIG. {figure.fig} · {figTitle(figure, es)} · Ref. {item.ref}
+                      </span>
+                      <Icon name="chevron" className="ph-go" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         ) : (
           <>
-            <nav className="group-chips" aria-label="Grupos">
+            <div className="group-chips" role="group" aria-label={t('parts.groups')}>
               <button
                 type="button"
                 className={`chip${activeGroup === 'all' ? ' active' : ''}`}
+                aria-pressed={activeGroup === 'all'}
                 onClick={() => setActiveGroup('all')}
               >
                 {t('app.allGroups')}
@@ -181,12 +241,13 @@ function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
                   key={g.id}
                   type="button"
                   className={`chip${activeGroup === g.id ? ' active' : ''}`}
+                  aria-pressed={activeGroup === g.id}
                   onClick={() => setActiveGroup(g.id)}
                 >
                   {es ? g.es : g.title}
                 </button>
               ))}
-            </nav>
+            </div>
 
             {visibleGroups.map((g) => (
               <section key={g.id} className="parts-group">
@@ -198,7 +259,14 @@ function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
                     return (
                       <Link key={id} className="fig-card" to={`/fig/${id}`}>
                         <div className="fig-thumb">
-                          <img src={figureUrl(f)} alt="" loading="lazy" width={f.imageSize[0]} height={f.imageSize[1]} />
+                          <img
+                            src={thumbUrl(f)}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            width={320}
+                            height={Math.round((320 * f.imageSize[1]) / f.imageSize[0])}
+                          />
                         </div>
                         <div className="fig-meta">
                           <span className="fig-no">{id}</span>
@@ -217,12 +285,63 @@ function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
   )
 }
 
+interface PartsTableProps {
+  figure: PartFigure
+  es: boolean
+  focusRef: string | null
+  colors: Record<string, string>
+  onCopy: (no: string) => void
+  rowRef: RefObject<HTMLTableRowElement>
+}
+
+/** Memoized so pinch-zoom re-renders do not touch the (long) table. */
+const PartsTable = memo(function PartsTable({ figure, es, focusRef, colors, onCopy, rowRef }: PartsTableProps) {
+  return (
+    <table className="parts-table">
+      <caption className="sr-only">{t('parts.tableCaption', { f: figure.fig })}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{t('parts.colRef')}</th>
+          <th scope="col">{t('parts.colName')}</th>
+          <th scope="col" className="num">{t('parts.colQty')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {figure.items.map((it, i) => {
+          const focused = it.ref === focusRef
+          const colorCode = it.remarks.includes('COLOR:') ? it.remarks.split(':')[1] : ''
+          const colorName = colorCode ? colors[colorCode] : ''
+          return (
+            <tr key={`${it.ref}-${i}`} ref={focused ? rowRef : undefined} className={focused ? 'focused' : undefined}>
+              <td className="ref">
+                <span>{it.ref}</span>
+              </td>
+              <td>
+                <div className={`pname${it.sub ? ' sub' : ''}`}>{(es && it.es) || it.description}</div>
+                {es && it.es && <div className="porig">{it.description}</div>}
+                <PartPlate no={it.partNo} onCopy={onCopy} />
+                {it.remarks && (
+                  <div className="premark">
+                    {(es && it.remarksEs) || it.remarks}
+                    {colorName ? ` · ${colorName}` : ''}
+                  </div>
+                )}
+              </td>
+              <td className="num">{it.qty}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+})
+
 function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
   const { fig = '' } = useParams()
   const [locale] = useLocale()
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  const toast = useToast()
+  const copy = useCopy()
   const [zoom, setZoom] = useState(1)
   const es = locale === 'es'
 
@@ -237,7 +356,8 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
   useEffect(() => {
     setZoom(1)
     if (focusRef && rowRef.current) {
-      rowRef.current.scrollIntoView({ block: 'center' })
+      // scroll-margin-top keeps the row below the sticky diagram, so drawing and row stay in view together.
+      rowRef.current.scrollIntoView({ block: 'start' })
     } else {
       window.scrollTo({ top: 0 })
     }
@@ -245,7 +365,8 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (e.target instanceof Element && e.target.closest('input, textarea, select, .zoom-pane')) return
       if (e.key === 'ArrowLeft' && prev) navigate(`/fig/${prev.fig}`)
       if (e.key === 'ArrowRight' && next) navigate(`/fig/${next.fig}`)
     }
@@ -270,14 +391,7 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
     )
   }
 
-  async function copy(no: string) {
-    try {
-      await navigator.clipboard.writeText(no)
-      toast.show(t('parts.copied', { n: no }))
-    } catch {
-      /* Clipboard blocked */
-    }
-  }
+  const focusedItem = focusRef ? figure.items.find((it) => it.ref === focusRef) : undefined
 
   return (
     <>
@@ -289,17 +403,29 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
 
       <div className="figure-layout">
         <div className="figure-diagram">
-          <ZoomPane zoom={zoom} onZoom={setZoom} className="diagram-pane" label={t('parts.diagram', { f: figure.fig })}>
+          <ZoomPane
+            zoom={zoom}
+            onZoom={setZoom}
+            className="diagram-pane"
+            label={`${t('parts.diagram', { f: figure.fig })} · ${figTitle(figure, es)}`}
+          >
             <img
               src={figureUrl(figure)}
-              alt={t('parts.diagram', { f: figure.fig })}
+              alt=""
               width={figure.imageSize[0]}
               height={figure.imageSize[1]}
               draggable={false}
             />
           </ZoomPane>
           <div className="diagram-tools">
-            <span className="diagram-hint">{t('parts.zoomHint')}</span>
+            {focusedItem ? (
+              <span className="ref-badge">
+                <span className="ref-badge-no">{focusedItem.ref}</span>
+                {t('parts.activeRef', { r: focusedItem.ref })}
+              </span>
+            ) : (
+              <span className="diagram-hint">{t('parts.zoomHint')}</span>
+            )}
             <div className="vc-group">
               <button
                 type="button"
@@ -308,9 +434,7 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
                 disabled={zoom <= ZOOM_MIN}
                 onClick={() => setZoom((z) => Math.max(ZOOM_MIN, Math.round((z - 0.5) * 100) / 100))}
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <line x1="6" y1="12" x2="18" y2="12" />
-                </svg>
+                <Icon name="minus" strokeWidth={2} />
               </button>
               <button
                 type="button"
@@ -327,61 +451,15 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
                 disabled={zoom >= ZOOM_MAX}
                 onClick={() => setZoom((z) => Math.min(ZOOM_MAX, Math.round((z + 0.5) * 100) / 100))}
               >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                  <line x1="6" y1="12" x2="18" y2="12" />
-                  <line x1="12" y1="6" x2="12" y2="18" />
-                </svg>
+                <Icon name="plus" strokeWidth={2} />
               </button>
             </div>
           </div>
         </div>
 
         <div className="figure-table">
-          <table className="parts-table">
-            <caption className="sr-only">{t('parts.tableCaption', { f: figure.fig })}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('parts.colRef')}</th>
-                <th scope="col">{t('parts.colName')}</th>
-                <th scope="col" className="num">{t('parts.colQty')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {figure.items.map((it, i) => {
-                const focused = it.ref === focusRef
-                const colorCode = it.remarks.includes('COLOR:') ? it.remarks.split(':')[1] : ''
-                const colorName = colorCode ? catalog.colors[colorCode] : ''
-                return (
-                  <tr
-                    key={`${it.ref}-${i}`}
-                    ref={focused ? rowRef : undefined}
-                    className={focused ? 'focused' : undefined}
-                  >
-                    <td className="ref">{it.ref}</td>
-                    <td>
-                      <div className={`pname${it.sub ? ' sub' : ''}`}>{(es && it.es) || it.description}</div>
-                      {es && it.es && <div className="porig">{it.description}</div>}
-                      <button
-                        type="button"
-                        className="pno mono"
-                        onClick={() => copy(it.partNo)}
-                        aria-label={t('parts.copy', { n: it.partNo })}
-                      >
-                        {it.partNo}
-                      </button>
-                      {it.remarks && (
-                        <div className="premark">
-                          {(es && it.remarksEs) || it.remarks}
-                          {colorName ? ` · ${colorName}` : ''}
-                        </div>
-                      )}
-                    </td>
-                    <td className="num">{it.qty}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+          <p className="table-hint">{t('parts.copyHint')}</p>
+          <PartsTable figure={figure} es={es} focusRef={focusRef} colors={catalog.colors} onCopy={copy} rowRef={rowRef} />
         </div>
       </div>
 
