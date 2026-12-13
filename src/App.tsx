@@ -1,0 +1,474 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { HashRouter, Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Icon } from './components/Icon'
+import { ToastProvider, useToast } from './components/Toast'
+import { ZOOM_MAX, ZOOM_MIN, ZoomPane } from './components/ZoomPane'
+import { highlight } from './lib/highlight'
+import { t, tp, useLocale } from './lib/i18n'
+import { figureUrl, loadParts, searchParts, type PartFigure, type PartsCatalog } from './lib/partsData'
+import { useTheme } from './lib/theme'
+import { usePwaStatus } from './lib/usePwaStatus'
+
+function useCatalog() {
+  const [catalog, setCatalog] = useState<PartsCatalog | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    setFailed(false)
+    loadParts()
+      .then((c) => !cancelled && setCatalog(c))
+      .catch(() => !cancelled && setFailed(true))
+    return () => {
+      cancelled = true
+    }
+  }, [attempt])
+
+  return { catalog, failed, retry: () => setAttempt((a) => a + 1) }
+}
+
+const figTitle = (f: PartFigure, es: boolean) => (es && f.es) || f.title
+
+interface HeaderProps {
+  title: string
+  sub?: string
+  back?: string
+}
+
+function Header({ title, sub, back }: HeaderProps) {
+  const [locale, setLocale] = useLocale()
+  const { theme, toggle } = useTheme()
+  const { canInstall, install, offline } = usePwaStatus()
+
+  return (
+    <header className="header-block">
+      <div className="topbar-row">
+        {back ? (
+          <Link className="back-link" to={back}>
+            <Icon name="back" strokeWidth={2.2} />
+            <span>{t('app.back')}</span>
+          </Link>
+        ) : (
+          <div className="brand-pill">
+            <img className="brand-mark" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width={26} height={26} />
+            <span className="brand-code">DS250RLM3</span>
+          </div>
+        )}
+
+        <div className="top-actions">
+          {offline && (
+            <span className="offline-badge" role="status">
+              <Icon name="wifiOff" />
+              <span>{t('app.offline')}</span>
+            </span>
+          )}
+          {canInstall && (
+            <button type="button" className="icon-action install-btn" onClick={install} aria-label={t('app.installAria')}>
+              <Icon name="download" />
+              <span>{t('app.install')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className="icon-action"
+            onClick={() => setLocale(locale === 'es' ? 'en' : 'es')}
+            aria-label={t('app.langToggle')}
+            title={t('app.langToggle')}
+          >
+            {locale.toUpperCase()}
+          </button>
+          <button
+            type="button"
+            className="icon-action"
+            onClick={toggle}
+            aria-label={t('app.themeToggle')}
+            title={t('app.themeToggle')}
+          >
+            <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
+          </button>
+        </div>
+      </div>
+
+      <div className="doc-heading">
+        <h1 className="doc-title">{title}</h1>
+        {sub && <div className="doc-page">{sub}</div>}
+      </div>
+    </header>
+  )
+}
+
+function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
+  const [locale] = useLocale()
+  const [params, setParams] = useSearchParams()
+  const [query, setQuery] = useState(params.get('q') ?? '')
+  const [activeGroup, setActiveGroup] = useState(params.get('g') ?? 'all')
+  const es = locale === 'es'
+
+  const byFig = useMemo(() => new Map(catalog.figures.map((f) => [f.fig, f])), [catalog])
+  const totalItems = useMemo(() => catalog.figures.reduce((sum, f) => sum + f.items.length, 0), [catalog])
+  const hits = useMemo(() => searchParts(catalog, query, 80), [catalog, query])
+  const q = query.trim()
+
+  useEffect(() => {
+    const next = new URLSearchParams(params)
+    if (q) next.set('q', q)
+    else next.delete('q')
+    if (activeGroup !== 'all') next.set('g', activeGroup)
+    else next.delete('g')
+    setParams(next, { replace: true })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, activeGroup])
+
+  const visibleGroups = activeGroup === 'all' ? catalog.groups : catalog.groups.filter((g) => g.id === activeGroup)
+
+  return (
+    <>
+      <Header
+        title={t('app.title')}
+        sub={t('app.sub', { n: catalog.figures.length, items: totalItems.toLocaleString(es ? 'es-CO' : 'en-US') })}
+      />
+      <div className="parts-body">
+        <div className="ocr-input-wrap" role="search">
+          <Icon name="search" />
+          <input
+            type="search"
+            aria-label={t('parts.search')}
+            placeholder={t('parts.searchPh')}
+            enterKeyHint="search"
+            autoComplete="off"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {query && (
+            <button type="button" className="clear-btn" aria-label={t('parts.clearSearch')} onClick={() => setQuery('')}>
+              <Icon name="x" strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
+
+        {q.length >= 2 ? (
+          <section aria-live="polite">
+            <h2 className="label-caps parts-count">
+              {hits.length ? tp('parts.hits', hits.length) : t('parts.noHits', { q })}
+            </h2>
+            <ul className="part-hits">
+              {hits.map(({ figure, item }) => (
+                <li key={`${figure.fig}-${item.ref}-${item.partNo}`}>
+                  <Link className="part-hit" to={`/fig/${figure.fig}?ref=${encodeURIComponent(item.ref)}`}>
+                    <span className="mono ph-no">{highlight(item.partNo, q)}</span>
+                    <span className="ph-name">{highlight((es && item.es) || item.description, q)}</span>
+                    <span className="ph-fig">
+                      FIG. {figure.fig} · {figTitle(figure, es)} · #{item.ref}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : (
+          <>
+            <nav className="group-chips" aria-label="Grupos">
+              <button
+                type="button"
+                className={`chip${activeGroup === 'all' ? ' active' : ''}`}
+                onClick={() => setActiveGroup('all')}
+              >
+                {t('app.allGroups')}
+              </button>
+              {catalog.groups.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  className={`chip${activeGroup === g.id ? ' active' : ''}`}
+                  onClick={() => setActiveGroup(g.id)}
+                >
+                  {es ? g.es : g.title}
+                </button>
+              ))}
+            </nav>
+
+            {visibleGroups.map((g) => (
+              <section key={g.id} className="parts-group">
+                <h2 className="label-caps">{es ? g.es : g.title}</h2>
+                <div className="fig-grid">
+                  {g.figures.map((id) => {
+                    const f = byFig.get(id)
+                    if (!f) return null
+                    return (
+                      <Link key={id} className="fig-card" to={`/fig/${id}`}>
+                        <div className="fig-thumb">
+                          <img src={figureUrl(f)} alt="" loading="lazy" width={f.imageSize[0]} height={f.imageSize[1]} />
+                        </div>
+                        <div className="fig-meta">
+                          <span className="fig-no">{id}</span>
+                          <span className="fig-name">{figTitle(f, es)}</span>
+                        </div>
+                      </Link>
+                    )
+                  })}
+                </div>
+              </section>
+            ))}
+          </>
+        )}
+      </div>
+    </>
+  )
+}
+
+function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
+  const { fig = '' } = useParams()
+  const [locale] = useLocale()
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const [zoom, setZoom] = useState(1)
+  const es = locale === 'es'
+
+  const index = catalog.figures.findIndex((f) => f.fig === fig)
+  const figure = catalog.figures[index]
+  const focusRef = params.get('ref')
+  const rowRef = useRef<HTMLTableRowElement>(null)
+
+  const prev = index > 0 ? catalog.figures[index - 1] : undefined
+  const next = index >= 0 && index < catalog.figures.length - 1 ? catalog.figures[index + 1] : undefined
+
+  useEffect(() => {
+    setZoom(1)
+    if (focusRef && rowRef.current) {
+      rowRef.current.scrollIntoView({ block: 'center' })
+    } else {
+      window.scrollTo({ top: 0 })
+    }
+  }, [fig, focusRef])
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.key === 'ArrowLeft' && prev) navigate(`/fig/${prev.fig}`)
+      if (e.key === 'ArrowRight' && next) navigate(`/fig/${next.fig}`)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [navigate, prev, next])
+
+  if (!figure) {
+    return (
+      <>
+        <Header title={t('app.title')} back="/" />
+        <div className="empty-state">
+          <div className="es-icon" aria-hidden="true">
+            <Icon name="alert" />
+          </div>
+          <div className="t">{t('parts.noFigure', { f: fig })}</div>
+          <Link className="btn" to="/">
+            {t('parts.backIndex')}
+          </Link>
+        </div>
+      </>
+    )
+  }
+
+  async function copy(no: string) {
+    try {
+      await navigator.clipboard.writeText(no)
+      toast.show(t('parts.copied', { n: no }))
+    } catch {
+      /* Clipboard blocked */
+    }
+  }
+
+  return (
+    <>
+      <Header
+        title={`FIG. ${figure.fig} · ${figTitle(figure, es)}`}
+        sub={es && figure.es ? `${figure.title} · ${t('parts.figSub', { n: figure.items.length })}` : t('parts.figSub', { n: figure.items.length })}
+        back="/"
+      />
+
+      <div className="figure-layout">
+        <div className="figure-diagram">
+          <ZoomPane zoom={zoom} onZoom={setZoom} className="diagram-pane" label={t('parts.diagram', { f: figure.fig })}>
+            <img
+              src={figureUrl(figure)}
+              alt={t('parts.diagram', { f: figure.fig })}
+              width={figure.imageSize[0]}
+              height={figure.imageSize[1]}
+              draggable={false}
+            />
+          </ZoomPane>
+          <div className="diagram-tools">
+            <span className="diagram-hint">{t('parts.zoomHint')}</span>
+            <div className="vc-group">
+              <button
+                type="button"
+                className="vc-btn"
+                aria-label={t('parts.zoomOut')}
+                disabled={zoom <= ZOOM_MIN}
+                onClick={() => setZoom((z) => Math.max(ZOOM_MIN, Math.round((z - 0.5) * 100) / 100))}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <line x1="6" y1="12" x2="18" y2="12" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="vc-zoom"
+                aria-label={t('parts.zoomReset')}
+                onClick={() => setZoom(1)}
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                className="vc-btn"
+                aria-label={t('parts.zoomIn')}
+                disabled={zoom >= ZOOM_MAX}
+                onClick={() => setZoom((z) => Math.min(ZOOM_MAX, Math.round((z + 0.5) * 100) / 100))}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <line x1="6" y1="12" x2="18" y2="12" />
+                  <line x1="12" y1="6" x2="12" y2="18" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="figure-table">
+          <table className="parts-table">
+            <caption className="sr-only">{t('parts.tableCaption', { f: figure.fig })}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('parts.colRef')}</th>
+                <th scope="col">{t('parts.colName')}</th>
+                <th scope="col" className="num">{t('parts.colQty')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {figure.items.map((it, i) => {
+                const focused = it.ref === focusRef
+                const colorCode = it.remarks.includes('COLOR:') ? it.remarks.split(':')[1] : ''
+                const colorName = colorCode ? catalog.colors[colorCode] : ''
+                return (
+                  <tr
+                    key={`${it.ref}-${i}`}
+                    ref={focused ? rowRef : undefined}
+                    className={focused ? 'focused' : undefined}
+                  >
+                    <td className="ref">{it.ref}</td>
+                    <td>
+                      <div className={`pname${it.sub ? ' sub' : ''}`}>{(es && it.es) || it.description}</div>
+                      {es && it.es && <div className="porig">{it.description}</div>}
+                      <button
+                        type="button"
+                        className="pno mono"
+                        onClick={() => copy(it.partNo)}
+                        aria-label={t('parts.copy', { n: it.partNo })}
+                      >
+                        {it.partNo}
+                      </button>
+                      {it.remarks && (
+                        <div className="premark">
+                          {(es && it.remarksEs) || it.remarks}
+                          {colorName ? ` · ${colorName}` : ''}
+                        </div>
+                      )}
+                    </td>
+                    <td className="num">{it.qty}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="viewer-controls">
+        <button
+          type="button"
+          className="btn fig-nav"
+          aria-label={t('parts.prevFig')}
+          disabled={!prev}
+          onClick={() => prev && navigate(`/fig/${prev.fig}`)}
+        >
+          <Icon name="back" strokeWidth={2} />
+          {prev ? prev.fig : '—'}
+        </button>
+        <span className="vc-page-input">
+          {index + 1} / {catalog.figures.length}
+        </span>
+        <button
+          type="button"
+          className="btn fig-nav"
+          aria-label={t('parts.nextFig')}
+          disabled={!next}
+          onClick={() => next && navigate(`/fig/${next.fig}`)}
+        >
+          {next ? next.fig : '—'}
+          <Icon name="chevron" strokeWidth={2} />
+        </button>
+      </div>
+    </>
+  )
+}
+
+function CatalogShell() {
+  useLocale()
+  const { catalog, failed, retry } = useCatalog()
+  const toast = useToast()
+
+  useEffect(() => {
+    const onOfflineReady = () => toast.show(t('app.offlineReady'))
+    window.addEventListener('pwa-offline-ready', onOfflineReady)
+    return () => window.removeEventListener('pwa-offline-ready', onOfflineReady)
+  }, [toast])
+
+  return (
+    <div className="app-shell">
+      <main className="screen">
+        {failed ? (
+          <>
+            <Header title={t('app.title')} />
+            <div className="empty-state">
+              <div className="es-icon" aria-hidden="true">
+                <Icon name="alert" />
+              </div>
+              <div className="s">{t('app.loadError')}</div>
+              <button type="button" className="btn" onClick={retry}>
+                {t('app.retry')}
+              </button>
+            </div>
+          </>
+        ) : !catalog ? (
+          <>
+            <Header title={t('app.title')} />
+            <div className="empty-state page-loader" role="status">
+              <span className="loader-bar" aria-hidden="true">
+                <span />
+              </span>
+            </div>
+          </>
+        ) : (
+          <Routes>
+            <Route path="/" element={<PartsIndex catalog={catalog} />} />
+            <Route path="/fig/:fig" element={<PartFigureView catalog={catalog} />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        )}
+      </main>
+      <footer className="app-footer">{t('app.footer')}</footer>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <HashRouter>
+      <ToastProvider>
+        <CatalogShell />
+      </ToastProvider>
+    </HashRouter>
+  )
+}

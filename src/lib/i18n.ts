@@ -1,0 +1,139 @@
+import { useEffect, useState } from 'react'
+
+export type Locale = 'es' | 'en'
+
+const LANG_KEY = 'despiece-lang'
+
+const dict = {
+  es: {
+    'app.title': 'Despiece V\u2011Strom 250 SX',
+    'app.sub': '{n} despieces · {items} partes · DS250RLM3',
+    'app.back': 'Catálogo',
+    'app.allGroups': 'Todos',
+    'app.install': 'Instalar',
+    'app.installAria': 'Instalar aplicación para usar sin conexión',
+    'app.offline': 'Sin conexión',
+    'app.offlineReady': 'Catálogo guardado para uso sin conexión',
+    'app.themeToggle': 'Cambiar tema',
+    'app.langToggle': 'Switch to English',
+    'app.loadError': 'No se pudo cargar el catálogo. Revisa tu conexión e intenta de nuevo.',
+    'app.retry': 'Reintentar',
+    'app.footer': 'Suzuki V\u2011Strom 250 SX (DS250RLM3) · Catálogo de partes interactivo',
+    'parts.search': 'Buscar partes',
+    'parts.searchPh': 'Número o nombre de la parte (ej. filtro, 16510)',
+    'parts.clearSearch': 'Limpiar búsqueda',
+    'parts.hits_one': '1 parte',
+    'parts.hits_other': '{n} partes',
+    'parts.noHits': 'Ninguna parte coincide con “{q}”',
+    'parts.noFigure': 'No existe la figura {f}',
+    'parts.backIndex': 'Volver al catálogo',
+    'parts.copied': 'Número {n} copiado',
+    'parts.copy': 'Copiar número de parte {n}',
+    'parts.figSub': '{n} referencias',
+    'parts.diagram': 'Despiece FIG. {f}',
+    'parts.zoomHint': 'Pellizca o toca dos veces para acercar',
+    'parts.zoomOut': 'Alejar',
+    'parts.zoomIn': 'Acercar',
+    'parts.zoomReset': 'Restablecer zoom',
+    'parts.tableCaption': 'Partes de la FIG. {f}',
+    'parts.colRef': 'Ref.',
+    'parts.colName': 'Parte',
+    'parts.colQty': 'Cant.',
+    'parts.prevFig': 'Figura anterior',
+    'parts.nextFig': 'Figura siguiente',
+  },
+  en: {
+    'app.title': 'V\u2011Strom 250 SX Parts',
+    'app.sub': '{n} exploded views · {items} parts · DS250RLM3',
+    'app.back': 'Catalogue',
+    'app.allGroups': 'All',
+    'app.install': 'Install',
+    'app.installAria': 'Install app for offline use',
+    'app.offline': 'Offline',
+    'app.offlineReady': 'Catalogue saved for offline use',
+    'app.themeToggle': 'Toggle theme',
+    'app.langToggle': 'Cambiar a español',
+    'app.loadError': 'Could not load the catalogue. Check your connection and try again.',
+    'app.retry': 'Retry',
+    'app.footer': 'Suzuki V\u2011Strom 250 SX (DS250RLM3) · Interactive parts catalogue',
+    'parts.search': 'Search parts',
+    'parts.searchPh': 'Part number or name (e.g. filter, 16510)',
+    'parts.clearSearch': 'Clear search',
+    'parts.hits_one': '1 part',
+    'parts.hits_other': '{n} parts',
+    'parts.noHits': 'No part matches “{q}”',
+    'parts.noFigure': 'Figure {f} does not exist',
+    'parts.backIndex': 'Back to catalogue',
+    'parts.copied': 'Copied {n}',
+    'parts.copy': 'Copy part number {n}',
+    'parts.figSub': '{n} references',
+    'parts.diagram': 'Exploded view FIG. {f}',
+    'parts.zoomHint': 'Pinch or double-tap to zoom',
+    'parts.zoomOut': 'Zoom out',
+    'parts.zoomIn': 'Zoom in',
+    'parts.zoomReset': 'Reset zoom',
+    'parts.tableCaption': 'Parts in FIG. {f}',
+    'parts.colRef': 'Ref.',
+    'parts.colName': 'Part',
+    'parts.colQty': 'Qty',
+    'parts.prevFig': 'Previous figure',
+    'parts.nextFig': 'Next figure',
+  },
+} as const
+
+export type MsgKey = keyof typeof dict.es
+
+function readInitialLocale(): Locale {
+  try {
+    const saved = localStorage.getItem(LANG_KEY)
+    if (saved === 'es' || saved === 'en') return saved
+  } catch {
+    /* ignore */
+  }
+  return navigator.language.toLowerCase().startsWith('en') ? 'en' : 'es'
+}
+
+let currentLocale: Locale = readInitialLocale()
+const listeners = new Set<() => void>()
+
+export function getLocale(): Locale {
+  return currentLocale
+}
+
+export function setLocale(next: Locale): void {
+  if (next === currentLocale) return
+  currentLocale = next
+  document.documentElement.lang = next
+  try {
+    localStorage.setItem(LANG_KEY, next)
+  } catch {
+    /* ignore */
+  }
+  listeners.forEach((fn) => fn())
+}
+
+export function useLocale(): [Locale, (next: Locale) => void] {
+  const [loc, setLoc] = useState<Locale>(currentLocale)
+  useEffect(() => {
+    const sync = () => setLoc(currentLocale)
+    listeners.add(sync)
+    return () => {
+      listeners.delete(sync)
+    }
+  }, [])
+  return [loc, setLocale]
+}
+
+export function t(key: MsgKey, vars?: Record<string, string | number>): string {
+  let out: string = dict[currentLocale][key]
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) {
+      out = out.replace(`{${k}}`, String(v))
+    }
+  }
+  return out
+}
+
+export function tp(base: 'parts.hits', n: number): string {
+  return t(n === 1 ? `${base}_one` : `${base}_other`, { n })
+}

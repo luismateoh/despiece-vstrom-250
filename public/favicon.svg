@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0D1117"/>
+  <!-- Exploded technical parts mark: isometric hex nut + axis line + callout -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Subtle technical grid corner ticks -->
+    <path d="M84 128V84h44M428 128V84h-44M84 384v44h44M428 384v44h-44" stroke="#2A3038" stroke-width="10"/>
+    <!-- Vertical exploded axis -->
+    <line x1="256" y1="112" x2="256" y2="400" stroke="#12A45C" stroke-width="10" stroke-dasharray="14 14" opacity="0.7"/>
+    <!-- Top cap / washer -->
+    <ellipse cx="256" cy="148" rx="76" ry="28" fill="#171B22" stroke="#12A45C" stroke-width="14"/>
+    <ellipse cx="256" cy="148" rx="28" ry="10" stroke="#12A45C" stroke-width="10"/>
+    <!-- Middle hex nut / gear housing -->
+    <polygon points="256,204 344,244 344,306 256,346 168,306 168,244" fill="#171B22" stroke="#E9EBE8" stroke-width="14"/>
+    <polyline points="168,244 256,284 344,244" stroke="#E9EBE8" stroke-width="12"/>
+    <line x1="256" y1="284" x2="256" y2="346" stroke="#E9EBE8" stroke-width="12"/>
+    <circle cx="256" cy="244" r="24" fill="#0D1117" stroke="#12A45C" stroke-width="12"/>
+    <!-- Bottom ring -->
+    <ellipse cx="256" cy="378" rx="64" ry="22" fill="#171B22" stroke="#12A45C" stroke-width="14"/>
+  </g>
+</svg>

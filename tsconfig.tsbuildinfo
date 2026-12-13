@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/Icon.tsx","./src/components/Toast.tsx","./src/components/ZoomPane.tsx","./src/lib/highlight.tsx","./src/lib/i18n.ts","./src/lib/partsData.ts","./src/lib/text.ts","./src/lib/theme.ts","./src/lib/usePwaStatus.ts"],"version":"5.9.3"}
