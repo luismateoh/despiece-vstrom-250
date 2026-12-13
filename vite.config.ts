@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
-          // Precache everything including the JSON catalog and all 74 WebP exploded diagrams (~4.3 MB total)
+          // Precache everything including the JSON catalog, all 74 WebP exploded diagrams and their thumbnails (~5.2 MB total)
           // so the entire catalog works 100% offline right after install.
           globPatterns: ['**/*.{js,css,html,svg,png,woff2,json,webp}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,

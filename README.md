@@ -11,7 +11,7 @@ Catálogo interactivo de partes y despieces de la **Suzuki V-Strom 250 SX (DS250
 - **Zoom táctil y de escritorio**: pellizco, doble toque, `Ctrl/⌘ + rueda`, arrastre al hacer zoom y botones `- / 100% / +`.
 - **Copiar número de parte** con un toque.
 - **Mobile-first + escritorio**: diagrama fijo arriba en celular y vista dividida lado a lado en pantallas anchas.
-- **PWA 100% offline**: precachea el catálogo JSON y los 74 diagramas WebP (~4.3 MB en total) para consultar sin señal.
+- **PWA 100% offline**: precachea el catálogo JSON, los 74 diagramas WebP y sus miniaturas (~5.2 MB en total) para consultar sin señal.
 - **Bilingüe (ES / EN)** y tema oscuro / claro (Grafito / Niebla).
 
 ## Desarrollo local
