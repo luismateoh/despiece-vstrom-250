@@ -323,7 +323,7 @@ interface PartsTableProps {
   focusRef: string | null
   colors: Record<string, string>
   onCopy: (no: string) => Promise<boolean>
-  onShowRef: (ref: string) => void
+  onShowRef: (ref: string | null) => void
   rowRef: RefObject<HTMLTableRowElement>
 }
 
@@ -425,9 +425,14 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fig, focusRef, location.key])
 
+  // Tapping the selected ref again (row or drawing) clears the selection.
   const showRef = useCallback(
-    (ref: string) => navigate(`/fig/${fig}?ref=${encodeURIComponent(ref)}`, { replace: true, state: { inPage: true } }),
-    [navigate, fig],
+    (ref: string | null) =>
+      navigate(ref && ref !== focusRef ? `/fig/${fig}?ref=${encodeURIComponent(ref)}` : `/fig/${fig}`, {
+        replace: true,
+        state: { inPage: true },
+      }),
+    [navigate, fig, focusRef],
   )
 
   useEffect(() => {
@@ -505,7 +510,17 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
             {focusedItem ? (
               <span className="ref-badge" role="status">
                 <span className="ref-badge-no">{focusedItem.ref}</span>
-                {focus ? t('parts.activeRef', { r: focusedItem.ref }) : t('parts.refNotLocated', { r: focusedItem.ref })}
+                <span className="ref-badge-text">
+                  {focus ? t('parts.activeRef', { r: focusedItem.ref }) : t('parts.refNotLocated', { r: focusedItem.ref })}
+                </span>
+                <button
+                  type="button"
+                  className="ref-clear"
+                  onClick={() => showRef(null)}
+                  aria-label={t('parts.clearRef', { r: focusedItem.ref })}
+                >
+                  <Icon name="x" strokeWidth={2.2} />
+                </button>
               </span>
             ) : (
               <span className="diagram-hint">{t('parts.zoomHint')}</span>

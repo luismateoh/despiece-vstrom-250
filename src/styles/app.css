@@ -580,6 +580,23 @@ a { color: inherit; text-decoration: none; }
   font-weight: 600;
   color: var(--accent-ink);
 }
+.ref-badge { min-width: 0; }
+.ref-badge-text { min-width: 0; line-height: 1.25; }
+.ref-clear {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin-left: -6px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ref-clear svg { width: 18px; height: 18px; }
+@media (hover: hover) { .ref-clear:hover { background: var(--hover-wash); color: var(--fg); } }
 .ref-badge-no {
   display: inline-grid;
   place-items: center;
