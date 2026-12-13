@@ -21,6 +21,8 @@ export interface PartFigure {
   image: string
   imageSize: [number, number]
   items: PartItem[]
+  /** Callout positions on the drawing per ref, normalized 0-1 (OCR, scripts/callouts.py). Missing refs were not found. */
+  callouts?: Record<string, [number, number][]>
 }
 
 export interface PartGroup {
