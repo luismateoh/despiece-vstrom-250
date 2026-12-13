@@ -10,6 +10,8 @@ interface ZoomPaneProps {
   onZoom: (zoom: number) => void
   className?: string
   label?: string
+  /** Normalized point (0-1) to bring to the center; a new `key` re-centers. */
+  focus?: { x: number; y: number; key: string } | null
   children: ReactNode
 }
 
@@ -18,7 +20,7 @@ interface ZoomPaneProps {
  * Mobile: native momentum scroll + two-finger pinch + double-tap.
  * Desktop: Ctrl/⌘ + wheel (trackpad pinch), double-click, drag-to-pan when zoomed, and +/−/0 keys when focused.
  */
-export function ZoomPane({ zoom, onZoom, className = '', label, children }: ZoomPaneProps) {
+export function ZoomPane({ zoom, onZoom, className = '', label, focus, children }: ZoomPaneProps) {
   const pane = useRef<HTMLDivElement>(null)
   const anchor = useRef<{ x: number; y: number; from: number } | null>(null)
   const zoomRef = useRef(zoom)
@@ -42,6 +44,16 @@ export function ZoomPane({ zoom, onZoom, className = '', label, children }: Zoom
     el.scrollLeft = (el.scrollLeft + a.x) * k - a.x
     el.scrollTop = (el.scrollTop + a.y) * k - a.y
   }, [zoom])
+
+  // Center the focus point once the zoomed content has laid out.
+  useLayoutEffect(() => {
+    const el = pane.current
+    if (!el || !focus) return
+    const content = el.firstElementChild as HTMLElement
+    el.scrollLeft = focus.x * content.offsetWidth - el.clientWidth / 2
+    el.scrollTop = focus.y * content.offsetHeight - el.clientHeight / 2
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.key])
 
   useEffect(() => {
     const el = pane.current

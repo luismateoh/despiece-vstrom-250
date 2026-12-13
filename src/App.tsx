@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { HashRouter, Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { HashRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Icon } from './components/Icon'
 import { ToastProvider, useToast } from './components/Toast'
 import { ZOOM_MAX, ZOOM_MIN, ZoomPane } from './components/ZoomPane'
@@ -61,18 +61,35 @@ function useCopy() {
       } catch {
         ok = legacyCopy(no)
       }
-      toast.show(ok ? t('parts.copied', { n: no }) : t('parts.copyFail'), ok ? 'ok' : 'error')
+      if (!ok) toast.show(t('parts.copyFail'), 'error')
+      return ok
     },
     [toast],
   )
 }
 
 /** The part number as a stamped plate: the product's primary action, one tap to copy. */
-function PartPlate({ no, onCopy, children }: { no: string; onCopy: (no: string) => void; children?: ReactNode }) {
+function PartPlate({ no, onCopy, children }: { no: string; onCopy: (no: string) => Promise<boolean>; children?: ReactNode }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 1400)
+    return () => clearTimeout(timer)
+  }, [copied])
+
+  // Confirmation lives on the plate itself, where the eye and thumb already are.
   return (
-    <button type="button" className="plate" onClick={() => onCopy(no)} aria-label={t('parts.copy', { n: no })}>
+    <button
+      type="button"
+      className={`plate${copied ? ' is-copied' : ''}`}
+      onClick={async () => setCopied(await onCopy(no))}
+      aria-label={t('parts.copy', { n: no })}
+    >
       <span className="plate-no">{children ?? no}</span>
-      <Icon name="copy" className="plate-icon" />
+      <Icon name={copied ? 'tick' : 'copy'} className="plate-icon" strokeWidth={copied ? 2.4 : 1.9} />
+      <span className="sr-only" aria-live="polite">
+        {copied ? t('parts.copied', { n: no }) : ''}
+      </span>
     </button>
   )
 }
@@ -196,16 +213,24 @@ function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
           )}
         </div>
 
+        {q.length === 1 && <p className="no-hits-tip">{t('parts.minChars')}</p>}
         {q.length >= 2 ? (
           <section>
-            <h2 className="label-caps parts-count" aria-live="polite">
+            <h2 className={hits.length ? 'label-caps parts-count' : 'no-hits-title'} aria-live="polite">
               {!hits.length
                 ? t('parts.noHits', { q })
                 : total > hits.length
                   ? t('parts.hitsOf', { shown: hits.length, n: total })
                   : tp('parts.hits', total)}
             </h2>
-            {!hits.length && <p className="no-hits-tip">{t('parts.noHitsTip')}</p>}
+            {!hits.length && (
+              <>
+                <p className="no-hits-tip">{t('parts.noHitsTip')}</p>
+                <button type="button" className="btn no-hits-btn" onClick={() => setQuery('')}>
+                  {t('parts.showAll')}
+                </button>
+              </>
+            )}
             {hits.length > 0 && (
               <ul className="part-hits">
                 {hits.map(({ figure, item }, i) => (
@@ -285,17 +310,25 @@ function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
   )
 }
 
+/** Variant refs ("3-1") are drawn as their base number ("3"). */
+const baseRef = (ref: string) => ref.split('-')[0]
+const refPoints = (f: PartFigure, ref: string) => f.callouts?.[ref] ?? f.callouts?.[baseRef(ref)]
+/** A drawing callout maps to its own row, or to the first variant row of that number. */
+const rowForCallout = (f: PartFigure, key: string) =>
+  f.items.find((it) => it.ref === key)?.ref ?? f.items.find((it) => baseRef(it.ref) === key)?.ref ?? key
+
 interface PartsTableProps {
   figure: PartFigure
   es: boolean
   focusRef: string | null
   colors: Record<string, string>
-  onCopy: (no: string) => void
+  onCopy: (no: string) => Promise<boolean>
+  onShowRef: (ref: string) => void
   rowRef: RefObject<HTMLTableRowElement>
 }
 
 /** Memoized so pinch-zoom re-renders do not touch the (long) table. */
-const PartsTable = memo(function PartsTable({ figure, es, focusRef, colors, onCopy, rowRef }: PartsTableProps) {
+const PartsTable = memo(function PartsTable({ figure, es, focusRef, colors, onCopy, onShowRef, rowRef }: PartsTableProps) {
   return (
     <table className="parts-table">
       <caption className="sr-only">{t('parts.tableCaption', { f: figure.fig })}</caption>
@@ -311,14 +344,29 @@ const PartsTable = memo(function PartsTable({ figure, es, focusRef, colors, onCo
           const focused = it.ref === focusRef
           const colorCode = it.remarks.includes('COLOR:') ? it.remarks.split(':')[1] : ''
           const colorName = colorCode ? colors[colorCode] : ''
+          const located = Boolean(refPoints(figure, it.ref))
           return (
             <tr key={`${it.ref}-${i}`} ref={focused ? rowRef : undefined} className={focused ? 'focused' : undefined}>
               <td className="ref">
-                <span>{it.ref}</span>
+                {located ? (
+                  <button
+                    type="button"
+                    className="ref-btn"
+                    onClick={() => onShowRef(it.ref)}
+                    aria-label={t('parts.showOnDrawing', { r: it.ref })}
+                    aria-pressed={focused}
+                  >
+                    <span>{it.ref}</span>
+                  </button>
+                ) : (
+                  <span>{it.ref}</span>
+                )}
               </td>
               <td>
-                <div className={`pname${it.sub ? ' sub' : ''}`}>{(es && it.es) || it.description}</div>
-                {es && it.es && <div className="porig">{it.description}</div>}
+                <div className={`pname${it.sub ? ' sub' : ''}`}>
+                  {(es && it.es) || it.description}
+                  {es && it.es && <span className="porig">{it.description}</span>}
+                </div>
                 <PartPlate no={it.partNo} onCopy={onCopy} />
                 {it.remarks && (
                   <div className="premark">
@@ -336,32 +384,51 @@ const PartsTable = memo(function PartsTable({ figure, es, focusRef, colors, onCo
   )
 })
 
+const FOCUS_ZOOM = 2.2
+
 function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
   const { fig = '' } = useParams()
   const [locale] = useLocale()
   const [params] = useSearchParams()
+  const location = useLocation()
   const navigate = useNavigate()
   const copy = useCopy()
   const [zoom, setZoom] = useState(1)
+  const [focus, setFocus] = useState<{ x: number; y: number; key: string } | null>(null)
   const es = locale === 'es'
 
   const index = catalog.figures.findIndex((f) => f.fig === fig)
   const figure = catalog.figures[index]
   const focusRef = params.get('ref')
   const rowRef = useRef<HTMLTableRowElement>(null)
+  const inPage = Boolean((location.state as { inPage?: boolean } | null)?.inPage)
 
   const prev = index > 0 ? catalog.figures[index - 1] : undefined
   const next = index >= 0 && index < catalog.figures.length - 1 ? catalog.figures[index + 1] : undefined
 
+  // Drawing <-> table are one surface: arriving at or picking a ref zooms the drawing onto its callout.
   useEffect(() => {
-    setZoom(1)
+    const pts = focusRef && figure ? refPoints(figure, focusRef) : undefined
+    if (pts) {
+      setZoom((z) => (inPage ? Math.max(z, FOCUS_ZOOM) : FOCUS_ZOOM))
+      setFocus({ x: pts[0][0], y: pts[0][1], key: `${fig}:${focusRef}:${location.key}` })
+    } else {
+      if (!inPage) setZoom(1)
+      setFocus(null)
+    }
     if (focusRef && rowRef.current) {
       // scroll-margin-top keeps the row below the sticky diagram, so drawing and row stay in view together.
-      rowRef.current.scrollIntoView({ block: 'start' })
-    } else {
+      rowRef.current.scrollIntoView({ block: inPage ? 'nearest' : 'start' })
+    } else if (!inPage) {
       window.scrollTo({ top: 0 })
     }
-  }, [fig, focusRef])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fig, focusRef, location.key])
+
+  const showRef = useCallback(
+    (ref: string) => navigate(`/fig/${fig}?ref=${encodeURIComponent(ref)}`, { replace: true, state: { inPage: true } }),
+    [navigate, fig],
+  )
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -392,6 +459,7 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
   }
 
   const focusedItem = focusRef ? figure.items.find((it) => it.ref === focusRef) : undefined
+  const callouts = Object.entries(figure.callouts ?? {})
 
   return (
     <>
@@ -406,22 +474,38 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
           <ZoomPane
             zoom={zoom}
             onZoom={setZoom}
+            focus={focus}
             className="diagram-pane"
             label={`${t('parts.diagram', { f: figure.fig })} · ${figTitle(figure, es)}`}
           >
-            <img
-              src={figureUrl(figure)}
-              alt=""
-              width={figure.imageSize[0]}
-              height={figure.imageSize[1]}
-              draggable={false}
-            />
+            <div className="diagram-stage">
+              <img
+                src={figureUrl(figure)}
+                alt=""
+                width={figure.imageSize[0]}
+                height={figure.imageSize[1]}
+                draggable={false}
+              />
+              {callouts.map(([ref, pts]) =>
+                pts.map(([x, y], k) => (
+                  <button
+                    key={`${ref}-${k}`}
+                    type="button"
+                    className={`callout${focusRef && (ref === focusRef || ref === baseRef(focusRef)) ? ' is-active' : ''}`}
+                    style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+                    onClick={() => showRef(rowForCallout(figure, ref))}
+                    aria-label={t('parts.showOnDrawing', { r: ref })}
+                    tabIndex={-1}
+                  />
+                )),
+              )}
+            </div>
           </ZoomPane>
           <div className="diagram-tools">
             {focusedItem ? (
-              <span className="ref-badge">
+              <span className="ref-badge" role="status">
                 <span className="ref-badge-no">{focusedItem.ref}</span>
-                {t('parts.activeRef', { r: focusedItem.ref })}
+                {focus ? t('parts.activeRef', { r: focusedItem.ref }) : t('parts.refNotLocated', { r: focusedItem.ref })}
               </span>
             ) : (
               <span className="diagram-hint">{t('parts.zoomHint')}</span>
@@ -459,35 +543,48 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
 
         <div className="figure-table">
           <p className="table-hint">{t('parts.copyHint')}</p>
-          <PartsTable figure={figure} es={es} focusRef={focusRef} colors={catalog.colors} onCopy={copy} rowRef={rowRef} />
+          <PartsTable
+            figure={figure}
+            es={es}
+            focusRef={focusRef}
+            colors={catalog.colors}
+            onCopy={copy}
+            onShowRef={showRef}
+            rowRef={rowRef}
+          />
         </div>
       </div>
 
-      <div className="viewer-controls">
-        <button
-          type="button"
-          className="btn fig-nav"
-          aria-label={t('parts.prevFig')}
-          disabled={!prev}
-          onClick={() => prev && navigate(`/fig/${prev.fig}`)}
-        >
-          <Icon name="back" strokeWidth={2} />
-          {prev ? prev.fig : '—'}
-        </button>
-        <span className="vc-page-input">
-          {index + 1} / {catalog.figures.length}
-        </span>
-        <button
-          type="button"
-          className="btn fig-nav"
-          aria-label={t('parts.nextFig')}
-          disabled={!next}
-          onClick={() => next && navigate(`/fig/${next.fig}`)}
-        >
-          {next ? next.fig : '—'}
-          <Icon name="chevron" strokeWidth={2} />
-        </button>
-      </div>
+      {/* Thumb-zone bar: back to results and figure stepping stay reachable from anywhere in a long table. */}
+      <nav className="fig-bar" aria-label={t('parts.figNav')}>
+        <Link className="fig-bar-back" to={{ pathname: '/', search: lastIndexSearch }}>
+          <Icon name="back" strokeWidth={2.2} />
+          <span>{t('app.back')}</span>
+        </Link>
+        <div className="fig-bar-steps">
+          <button
+            type="button"
+            className="vc-btn"
+            aria-label={t('parts.prevFig')}
+            disabled={!prev}
+            onClick={() => prev && navigate(`/fig/${prev.fig}`)}
+          >
+            <Icon name="back" strokeWidth={2} />
+          </button>
+          <span className="fig-bar-pos">
+            <b>{figure.fig}</b> {index + 1}/{catalog.figures.length}
+          </span>
+          <button
+            type="button"
+            className="vc-btn"
+            aria-label={t('parts.nextFig')}
+            disabled={!next}
+            onClick={() => next && navigate(`/fig/${next.fig}`)}
+          >
+            <Icon name="chevron" strokeWidth={2} />
+          </button>
+        </div>
+      </nav>
     </>
   )
 }
