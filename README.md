@@ -4,6 +4,8 @@ Catálogo interactivo de partes y despieces de la **Suzuki V-Strom 250 SX (DS250
 
 **Web en vivo:** https://luismateoh.github.io/despiece-vstrom-250/
 
+Contexto completo para retomar el proyecto: [`docs/context.md`](docs/context.md).
+
 ## Características
 
 - **74 despieces interactivos** organizados en 6 grupos (Motor, Transmisión, Sistema eléctrico, Chasis y carrocería, Suspensión/ruedas/frenos y Accesorios) con **1.083 referencias**.
