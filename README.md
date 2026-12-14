@@ -29,3 +29,16 @@ npm run preview
 ```
 
 El despliegue a GitHub Pages corre automáticamente en cada push a `main` mediante `.github/workflows/deploy.yml`.
+
+## SEO e indexación
+
+`npm run build` corre `scripts/seo.mjs` después de Vite y genera:
+
+- `fig/<id>/index.html`: una página estática por figura (título, descripción, tabla de partes en HTML y datos estructurados) que abre la app en esa figura. La app enruta por hash, que los buscadores no indexan.
+- `sitemap.xml`, `robots.txt`, `llms.txt` y `llms-full.txt` (todos los números de parte en texto, para asistentes de IA).
+
+IndexNow (Bing, Yandex, Seznam, Naver) usa la clave de `public/6dc0ba7ca7f6347eb84a7e64283b4b27.txt`. Para avisar URLs nuevas o cambiadas:
+
+```bash
+curl -s -X POST https://api.indexnow.org/indexnow -H 'Content-Type: application/json' -d '{"host":"luismateoh.github.io","key":"6dc0ba7ca7f6347eb84a7e64283b4b27","keyLocation":"https://luismateoh.github.io/despiece-vstrom-250/6dc0ba7ca7f6347eb84a7e64283b4b27.txt","urlList":["https://luismateoh.github.io/despiece-vstrom-250/"]}'
+```
