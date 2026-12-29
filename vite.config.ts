@@ -35,6 +35,8 @@ export default defineConfig(({ mode }) => {
           // so the entire catalog works 100% offline right after install.
           globPatterns: ['**/*.{js,css,html,svg,png,woff2,json,webp}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          // Let real files (sitemap.xml, robots.txt, llms.txt) through instead of serving the app.
+          navigateFallbackDenylist: [/^[^?]*\.[a-z0-9]+(\?|$)/i],
           cleanupOutdatedCaches: true,
           clientsClaim: true,
           skipWaiting: true,

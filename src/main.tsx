@@ -4,10 +4,10 @@ import { registerSW } from 'virtual:pwa-register'
 import './styles/app.css'
 import App from './App'
 
-// Crawlable static pages live at /fig/<id>/ (scripts/seo.mjs); the app itself routes by hash.
-const staticFig = location.pathname.match(/\/fig\/([^/]+)\/?$/)
-if (staticFig && !location.hash) {
-  history.replaceState(null, '', `${import.meta.env.BASE_URL}#/fig/${staticFig[1]}`)
+// Old shared links used hash routes (#/fig/102A?ref=14); send them to the real URL.
+if (location.hash.startsWith('#/')) {
+  const [path, query] = location.hash.slice(2).split('?')
+  history.replaceState(null, '', `${import.meta.env.BASE_URL}${path && `${path.replace(/\/$/, '')}/`}${query ? `?${query}` : ''}`)
 }
 
 registerSW({

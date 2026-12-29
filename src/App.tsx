@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { HashRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Icon } from './components/Icon'
 import { ToastProvider, useToast } from './components/Toast'
 import { ZOOM_MAX, ZOOM_MIN, ZoomPane } from './components/ZoomPane'
@@ -29,6 +29,16 @@ function useCatalog() {
 }
 
 const figTitle = (f: PartFigure, es: boolean) => (es && f.es) || f.title
+
+// Same titles as the static pages (scripts/seo.mjs): Google indexes the rendered one.
+const INDEX_TITLE = 'Despiece Suzuki V-Strom 250 SX · Catálogo de partes y números de parte (DS250RLM3)'
+const figPageTitle = (f: PartFigure) => `FIG. ${f.fig} ${f.es || f.title} (${f.title}) · Despiece Suzuki V-Strom 250 SX`
+
+function useDocumentTitle(title: string) {
+  useEffect(() => {
+    document.title = title
+  }, [title])
+}
 
 /** Last index query (`?q=&g=`), so "Catálogo" returns to the same results. */
 let lastIndexSearch = ''
@@ -164,6 +174,7 @@ function Header({ title, sub, back }: HeaderProps) {
 
 function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
   const [locale] = useLocale()
+  useDocumentTitle(INDEX_TITLE)
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState(params.get('q') ?? '')
   const [activeGroup, setActiveGroup] = useState(params.get('g') ?? 'all')
@@ -238,7 +249,7 @@ function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
                     <PartPlate no={item.partNo} onCopy={copy}>
                       {highlight(item.partNo, q)}
                     </PartPlate>
-                    <Link className="part-hit" to={`/fig/${figure.fig}?ref=${encodeURIComponent(item.ref)}`}>
+                    <Link className="part-hit" to={`/fig/${figure.fig}/?ref=${encodeURIComponent(item.ref)}`}>
                       <span className="ph-name">{highlight((es && item.es) || item.description, q)}</span>
                       <span className="ph-fig">
                         FIG. {figure.fig} · {figTitle(figure, es)} · Ref. {item.ref}
@@ -282,7 +293,7 @@ function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
                     const f = byFig.get(id)
                     if (!f) return null
                     return (
-                      <Link key={id} className="fig-card" to={`/fig/${id}`}>
+                      <Link key={id} className="fig-card" to={`/fig/${id}/`}>
                         <div className="fig-thumb">
                           <img
                             src={thumbUrl(f)}
@@ -399,6 +410,7 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
 
   const index = catalog.figures.findIndex((f) => f.fig === fig)
   const figure = catalog.figures[index]
+  useDocumentTitle(figure ? figPageTitle(figure) : INDEX_TITLE)
   const focusRef = params.get('ref')
   const rowRef = useRef<HTMLTableRowElement>(null)
   const inPage = Boolean((location.state as { inPage?: boolean } | null)?.inPage)
@@ -428,7 +440,7 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
   // Tapping the selected ref again (row or drawing) clears the selection.
   const showRef = useCallback(
     (ref: string | null) =>
-      navigate(ref && ref !== focusRef ? `/fig/${fig}?ref=${encodeURIComponent(ref)}` : `/fig/${fig}`, {
+      navigate(ref && ref !== focusRef ? `/fig/${fig}/?ref=${encodeURIComponent(ref)}` : `/fig/${fig}/`, {
         replace: true,
         state: { inPage: true },
       }),
@@ -439,8 +451,8 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
       if (e.target instanceof Element && e.target.closest('input, textarea, select, .zoom-pane')) return
-      if (e.key === 'ArrowLeft' && prev) navigate(`/fig/${prev.fig}`)
-      if (e.key === 'ArrowRight' && next) navigate(`/fig/${next.fig}`)
+      if (e.key === 'ArrowLeft' && prev) navigate(`/fig/${prev.fig}/`)
+      if (e.key === 'ArrowRight' && next) navigate(`/fig/${next.fig}/`)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -582,7 +594,7 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
             className="vc-btn"
             aria-label={t('parts.prevFig')}
             disabled={!prev}
-            onClick={() => prev && navigate(`/fig/${prev.fig}`)}
+            onClick={() => prev && navigate(`/fig/${prev.fig}/`)}
           >
             <Icon name="back" strokeWidth={2} />
           </button>
@@ -594,7 +606,7 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
             className="vc-btn"
             aria-label={t('parts.nextFig')}
             disabled={!next}
-            onClick={() => next && navigate(`/fig/${next.fig}`)}
+            onClick={() => next && navigate(`/fig/${next.fig}/`)}
           >
             <Icon name="chevron" strokeWidth={2} />
           </button>
@@ -655,10 +667,10 @@ function CatalogShell() {
 
 export default function App() {
   return (
-    <HashRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <ToastProvider>
         <CatalogShell />
       </ToastProvider>
-    </HashRouter>
+    </BrowserRouter>
   )
 }

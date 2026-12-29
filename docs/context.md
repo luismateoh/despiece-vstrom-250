@@ -15,7 +15,7 @@ Catálogo interactivo de partes de la Suzuki V-Strom 250 SX (`DS250RLM3`): 74 de
 - Vite + React 18 + TypeScript + `vite-plugin-pwa` (generateSW, precache de todo: ~5.2 MB, 170 entradas).
 - `npm run build` = `tsc -b && vite build && node scripts/seo.mjs`.
 - Cada push a `main` despliega a GitHub Pages con `.github/workflows/deploy.yml` (~1 min).
-- Enrutado por hash (`#/`, `#/fig/102A?ref=14`) porque GitHub Pages no reescribe rutas.
+- Rutas reales (`/`, `/fig/102A/?ref=14`): GitHub Pages no reescribe rutas, así que `seo.mjs` genera un archivo por figura. Los enlaces internos llevan `/` final. No volver al enrutado por hash: Google ignora lo que va tras `#` y no descubría las figuras.
 
 ## Mapa del código
 
@@ -28,7 +28,7 @@ Catálogo interactivo de partes de la Suzuki V-Strom 250 SX (`DS250RLM3`): 74 de
 | `src/lib/theme.ts` | Tema: sigue al sistema hasta que el usuario elige; solo se guarda la elección explícita |
 | `src/lib/usePwaStatus.ts` | Store global de instalación y offline (el evento `beforeinstallprompt` llega una sola vez) |
 | `src/styles/app.css` | Tokens y estilos (ver Diseño) |
-| `src/main.tsx` | Si se entra por una página estática `/fig/<id>/`, la traduce a `#/fig/<id>` |
+| `src/main.tsx` | Redirige los enlaces viejos `#/fig/<id>?ref=` a la ruta real |
 | `scripts/seo.mjs` | Post-build SEO (ver SEO) |
 | `scripts/callouts.py` | OCR de posiciones de refs (ver Datos) |
 

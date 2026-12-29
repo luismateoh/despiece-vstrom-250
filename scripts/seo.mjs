@@ -1,6 +1,6 @@
 // Post-build SEO: one crawlable static page per figure, sitemap, robots, llms.txt.
-// The SPA routes by hash (#/fig/102A), which search engines and AI crawlers can't index;
-// these pages carry the same content as plain HTML and boot the app on the matching figure.
+// GitHub Pages has no rewrites, so each app route (/fig/102A/) needs its own file; these pages
+// carry the same content as plain HTML and boot the app on the matching figure.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 const SITE = 'https://luismateoh.github.io/despiece-vstrom-250/'
@@ -89,7 +89,7 @@ for (const [i, f] of cat.figures.entries()) {
       },
       breadcrumb([
         ['Despiece V-Strom 250 SX', SITE],
-        ...(g ? [[g.es, `${SITE}#/?g=${g.id}`]] : []),
+        ...(g ? [[g.es, `${SITE}?g=${g.id}`]] : []),
         [`FIG. ${f.fig} ${figName(f)}`, figUrl(f)],
       ]),
     ],
