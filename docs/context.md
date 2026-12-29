@@ -67,6 +67,8 @@ Catálogo interactivo de partes de la Suzuki V-Strom 250 SX (`DS250RLM3`): 74 de
   - `dist/fig/<id>/index.html`, una página por figura con título, descripción, canonical, Open Graph, JSON-LD y la tabla en HTML (legible sin JS); al abrirla carga la app en esa figura.
   - La portada con la lista de figuras pre-renderizada.
   - `sitemap.xml` (75 URLs), `robots.txt`, `llms.txt` y `llms-full.txt` (todas las partes en texto).
+- Palabras de búsqueda (2026-12-28): `src/lib/seoText.js` tiene los títulos, la intro de cada figura y los «repuestos comunes»; lo usan la app y `seo.mjs` para que Google lea lo mismo con y sin JS. Los sinónimos (p. ej. 310A «N.º de referencia» → «Batería») van ahí, no en el JSON del catálogo.
+- El idioma inicial siempre es español: Googlebot reporta `en-US` y con detección automática indexaría en inglés.
 - **Google Search Console**:
   - Propiedad de prefijo de URL verificada con la cuenta de Luis mediante `public/google4cc25443c4f842c8.html`. **No borrar ese archivo.**
   - Sitemap enviado e indexación de la portada solicitada.

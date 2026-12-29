@@ -2,6 +2,7 @@
 // GitHub Pages has no rewrites, so each app route (/fig/102A/) needs its own file; these pages
 // carry the same content as plain HTML and boot the app on the matching figure.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { INDEX_TITLE, POPULAR_PARTS, figIntro, figPageTitle, indexAbout, searchName } from '../src/lib/seoText.js'
 
 const SITE = 'https://luismateoh.github.io/despiece-vstrom-250/'
 const DIST = new URL('../dist/', import.meta.url)
@@ -54,9 +55,9 @@ for (const [i, f] of cat.figures.entries()) {
   const g = groupOf.get(f.fig)
   const prev = cat.figures[i - 1]
   const next = cat.figures[i + 1]
-  const title = `FIG. ${f.fig} ${figName(f)} (${f.title}) · Despiece Suzuki V-Strom 250 SX`
+  const title = figPageTitle(f)
   const description = clip(
-    `Despiece FIG. ${f.fig} ${figName(f)} de la Suzuki V-Strom 250 SX (DS250RLM3): ${f.items.length} partes con número Suzuki. ` +
+    `${searchName(f)} de la Suzuki V-Strom 250 SX: diagrama y números de parte de ${f.items.length} repuestos. ` +
       f.items.slice(0, 4).map((it) => `${it.partNo} ${it.es || it.description}`).join(', '),
   )
   const rows = f.items
@@ -69,6 +70,7 @@ for (const [i, f] of cat.figures.entries()) {
 <p><a href="${SITE}">Despiece V-Strom 250 SX</a> › ${esc(g ? g.es : '')}</p>
 <h1>FIG. ${esc(f.fig)} · ${esc(figName(f))}</h1>
 <p>${esc(f.title)} — despiece oficial Suzuki V-Strom 250 SX (DS250RLM3), ${f.items.length} referencias con número de parte, nombre en español e inglés y cantidad.</p>
+<p>${esc(figIntro(f, true))}</p>
 <img src="${SITE}data/${esc(f.image)}" alt="Despiece FIG. ${esc(f.fig)} ${esc(figName(f))} Suzuki V-Strom 250 SX" width="${f.imageSize[0]}" height="${f.imageSize[1]}" loading="lazy" />
 <table><caption>Partes de la FIG. ${esc(f.fig)}</caption><thead><tr><th>Ref.</th><th>Número de parte</th><th>Parte</th><th>Cant.</th></tr></thead><tbody>${rows}</tbody></table>
 <nav>${prev ? `<a href="${figUrl(prev)}">← FIG. ${esc(prev.fig)} ${esc(figName(prev))}</a> · ` : ''}<a href="${SITE}">Catálogo completo</a>${next ? ` · <a href="${figUrl(next)}">FIG. ${esc(next.fig)} ${esc(figName(next))} →</a>` : ''}</nav>
@@ -103,9 +105,9 @@ for (const [i, f] of cat.figures.entries()) {
 }
 
 // ---- Index page
-const indexTitle = 'Despiece Suzuki V-Strom 250 SX · Catálogo de partes y números de parte (DS250RLM3)'
+const about = indexAbout(cat.figures.length, total.toLocaleString('es-CO'), true)
 const indexDesc = clip(
-  `Catálogo interactivo de partes de la Suzuki V-Strom 250 SX (DS250RLM3): ${cat.figures.length} despieces y ${total.toLocaleString('es-CO')} números de parte Suzuki, búsqueda por número o nombre, funciona sin conexión.`,
+  `Repuestos y partes de la Suzuki V-Strom 250 SX: ${cat.figures.length} diagramas de despiece y ${total.toLocaleString('es-CO')} números de parte. Busca por nombre o referencia, gratis.`,
 )
 const groupsHtml = cat.groups
   .map(
@@ -120,7 +122,7 @@ const groupsHtml = cat.groups
 writeFileSync(
   new URL('index.html', DIST),
   page({
-    title: indexTitle,
+    title: INDEX_TITLE,
     description: indexDesc,
     url: SITE,
     image: `${SITE}icons/icon-512.png`,
@@ -145,7 +147,8 @@ writeFileSync(
         },
       ],
     },
-    body: `<main><h1>Despiece Suzuki V-Strom 250 SX (DS250RLM3)</h1><p>${esc(indexDesc)}</p>\n${groupsHtml}</main>`,
+    body: `<main><h1>Despiece Suzuki V-Strom 250 SX (DS250RLM3)</h1><p>${esc(indexDesc)}</p>\n${groupsHtml}
+<section><h2>${esc(about.title)}</h2><p>${esc(about.text)}</p><h3>${esc(about.popular)}</h3><ul>${POPULAR_PARTS.map(([id, ref, es]) => `<li><a href="${SITE}fig/${id}/?ref=${ref}">${esc(es)}</a></li>`).join('')}</ul></section></main>`,
   }),
 )
 

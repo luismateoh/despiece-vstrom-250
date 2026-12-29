@@ -114,7 +114,8 @@ function readInitialLocale(): Locale {
   } catch {
     /* ignore */
   }
-  return navigator.language.toLowerCase().startsWith('en') ? 'en' : 'es'
+  // Not navigator.language: Googlebot reports en-US and would index the Spanish pages in English.
+  return 'es'
 }
 
 let currentLocale: Locale = readInitialLocale()

@@ -6,6 +6,7 @@ import { ZOOM_MAX, ZOOM_MIN, ZoomPane } from './components/ZoomPane'
 import { highlight } from './lib/highlight'
 import { t, tp, useLocale } from './lib/i18n'
 import { figureUrl, loadParts, searchParts, thumbUrl, type PartFigure, type PartsCatalog } from './lib/partsData'
+import { INDEX_TITLE, POPULAR_PARTS, figIntro, figPageTitle, indexAbout } from './lib/seoText'
 import { useTheme } from './lib/theme'
 import { usePwaStatus } from './lib/usePwaStatus'
 
@@ -29,10 +30,6 @@ function useCatalog() {
 }
 
 const figTitle = (f: PartFigure, es: boolean) => (es && f.es) || f.title
-
-// Same titles as the static pages (scripts/seo.mjs): Google indexes the rendered one.
-const INDEX_TITLE = 'Despiece Suzuki V-Strom 250 SX · Catálogo de partes y números de parte (DS250RLM3)'
-const figPageTitle = (f: PartFigure) => `FIG. ${f.fig} ${f.es || f.title} (${f.title}) · Despiece Suzuki V-Strom 250 SX`
 
 function useDocumentTitle(title: string) {
   useEffect(() => {
@@ -197,13 +194,15 @@ function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, activeGroup])
 
+  const totalText = totalItems.toLocaleString(es ? 'es-CO' : 'en-US')
+  const about = indexAbout(catalog.figures.length, totalText, es)
   const visibleGroups = activeGroup === 'all' ? catalog.groups : catalog.groups.filter((g) => g.id === activeGroup)
 
   return (
     <>
       <Header
         title={t('app.title')}
-        sub={t('app.sub', { n: catalog.figures.length, items: totalItems.toLocaleString(es ? 'es-CO' : 'en-US') })}
+        sub={t('app.sub', { n: catalog.figures.length, items: totalText })}
       />
       <div className="parts-body">
         <div className="ocr-input-wrap" role="search">
@@ -314,6 +313,21 @@ function PartsIndex({ catalog }: { catalog: PartsCatalog }) {
                 </div>
               </section>
             ))}
+
+            <section className="about">
+              <h2>{about.title}</h2>
+              <p>{about.text}</p>
+              <h3>{about.popular}</h3>
+              <ul>
+                {POPULAR_PARTS.map(([f, ref, nameEs, nameEn]) => (
+                  <li key={`${f}-${ref}`}>
+                    <Link className="chip" to={`/fig/${f}/?ref=${ref}`}>
+                      {es ? nameEs : nameEn}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           </>
         )}
       </div>
@@ -498,7 +512,7 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
             <div className="diagram-stage">
               <img
                 src={figureUrl(figure)}
-                alt=""
+                alt={`${t('parts.diagram', { f: figure.fig })} · ${figTitle(figure, es)} · Suzuki V-Strom 250 SX`}
                 width={figure.imageSize[0]}
                 height={figure.imageSize[1]}
                 draggable={false}
@@ -579,6 +593,7 @@ function PartFigureView({ catalog }: { catalog: PartsCatalog }) {
             onShowRef={showRef}
             rowRef={rowRef}
           />
+          <p className="fig-intro">{figIntro(figure, es)}</p>
         </div>
       </div>
 

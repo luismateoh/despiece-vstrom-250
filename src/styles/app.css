@@ -840,6 +840,14 @@ a { color: inherit; text-decoration: none; }
 }
 @keyframes loader-slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 
+/* Search-facing copy: below the catalogue so it never delays finding a part. */
+.about { margin-top: var(--sp-lg, 32px); max-width: 70ch; }
+.about h2, .about h3 { margin: 0 0 8px; font-size: 1rem; }
+.about p, .fig-intro { margin: 0 0 var(--sp-md); font-size: 0.875rem; line-height: 1.55; color: var(--muted); }
+.about ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.about .chip { text-decoration: none; }
+.fig-intro { margin-top: var(--sp-md); }
+
 .app-footer {
   max-width: 1180px;
   width: 100%;
