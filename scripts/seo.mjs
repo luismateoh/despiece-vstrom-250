@@ -160,7 +160,9 @@ writeFileSync(
     .map((u) => `  <url><loc>${u}</loc><lastmod>${today}</lastmod></url>`)
     .join('\n')}\n</urlset>\n`,
 )
-writeFileSync(new URL('robots.txt', DIST), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\n`)
+// Search Console often reports "Couldn't fetch" for valid sitemap.xml files on github.io; the plain-text format is the known workaround.
+writeFileSync(new URL('sitemap.txt', DIST), `${urls.join('\n')}\n`)
+writeFileSync(new URL('robots.txt', DIST), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}sitemap.xml\nSitemap: ${SITE}sitemap.txt\n`)
 
 writeFileSync(
   new URL('llms.txt', DIST),
