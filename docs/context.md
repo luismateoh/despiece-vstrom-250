@@ -74,6 +74,7 @@ Catálogo interactivo de partes de la Suzuki V-Strom 250 SX (`DS250RLM3`): 74 de
   - Sitemap enviado e indexación de la portada solicitada.
   - El 14/12 el sitemap mostraba "No se ha podido leer" aunque el archivo es válido (falla típica de propiedades nuevas). Reenviado el 28/12 con el mismo error; el archivo responde 200 y es válido.
   - El 28/12 solo la portada estaba indexada. Las figuras eran desconocidas para Google por el enrutado por hash, ya corregido; se pidió indexar de nuevo la portada.
+- **Sitemap en GSC (2026-12-30):** «No se ha podido obtener» es una falla conocida en sitios github.io ([hilo](https://github.com/orgs/community/discussions/199426)), no del archivo ni de la configuración de Pages. También se publica `sitemap.txt`. Pedir la indexación a mano sí funciona (102A quedó indexada en menos de 2 días).
 - **IndexNow** (Bing, Yandex, Seznam, Naver): clave en `public/6dc0ba7ca7f6347eb84a7e64283b4b27.txt`, 75 URLs enviadas (202). El comando está en el README.
 - `robots.txt` y `llms.txt` solo cuentan oficialmente en la raíz del dominio, que hoy da 404 (todo permitido). Un dominio propio mejoraría el SEO.
 - `seo.mjs` corre después de que Workbox calcula el precache, así que la revisión de `index.html` en el service worker no refleja los cambios de SEO. Solo importa si cambia el texto de la portada sin cambiar nada más.
